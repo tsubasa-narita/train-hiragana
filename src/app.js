@@ -330,8 +330,11 @@ function answer(letter) {
   const train = journey[station], target = quizTarget(train, letterIndex);
   if (letter !== target) {
     wrong = letter;
-    if (mode === 'find' && progress.level === 'listen' && !hint) { render(); prompt(); }
-    else {
+    if (mode === 'find') {
+      if (progress.level === 'match') hint = hintText(target);
+      render();
+      speak(letter);
+    } else {
       hint = hintText(target);
       if (train.compound) prompt();
       else if (progress.sound) playVoiceSequence(kanaCue(hint, progress.script, [target]));

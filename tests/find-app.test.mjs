@@ -32,7 +32,13 @@ test('find settings, narration timing, manual skip and history work together', a
   assert.equal(history.state.choices.length,3);
   assert.equal(history.state.station,0);
   const card = history.state.journey[0], target = quizTarget(card,history.state.letterIndex);
+  const wrong = history.state.choices.find(letter => letter !== target);
+  click('answer',{letter:wrong});
+  const wrongClip = players.at(-1);
+  assert.ok(wrongClip.src.endsWith(factFile(wrong)));
+  assert.equal(history.state.station,0);
   click('answer',{letter:target});
+  assert.equal(wrongClip.paused,true);
   assert.ok(root.innerHTML.includes(history.state.currentFact));
   const clip = players.at(-1);
   assert.ok(clip.src.endsWith(factFile(history.state.currentFact)));
