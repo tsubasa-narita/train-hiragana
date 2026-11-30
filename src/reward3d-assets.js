@@ -69,12 +69,14 @@ export async function prepareTrainModels(ids){
   }));
 }
 
-function finishTrainMaterial(material, grain, {sceneId, id}, clock) {
+function finishTrainMaterial(material, grain, {sceneId, id, family}, clock) {
   const name=material.name;
   const metal=/^(?:ALUMINIUM|STAINLESS|DOOR_STEEL|TRIM)/.test(name);
   const paint=/^(?:CAB_PAINT|LIVERY_)/.test(name);
   const glass=/^(?:CAB_GLASS|GLASS|PASSENGER_GLASS)/.test(name);
   const runningGear=/^(?:MACHINERY|ROOF)/.test(name);
+  const stainless=/^(?:STAINLESS|DOOR_STEEL)/.test(name)&&['e235','e233','e233-suburban','5050'].includes(family);
+  const silverPaint=id==='laview'&&name.startsWith('CAB_PAINT');
   if(!metal&&!paint&&!glass&&!runningGear)return;
   if(isToyReward(sceneId)){
     if(!glass){
@@ -93,14 +95,19 @@ function finishTrainMaterial(material, grain, {sceneId, id}, clock) {
 
   if(metal){
     material.roughness=THREE.MathUtils.clamp(material.roughness*.86,.23,.53);
+    if(stainless)material.metalness*=.83;
     if(material.isMeshPhysicalMaterial){
       material.clearcoat*=.68;
-      material.anisotropy=.29;
+      material.anisotropy=stainless?.38:.29;
     }
   }
   if(paint){
     material.roughness*=.87;
     // LaView's silver nose has a softer metallic highlight than gloss paint.
+    if(silverPaint){
+      material.metalness*=.85;
+      material.roughness=Math.max(.34,material.roughness);
+    }
     if(material.isMeshPhysicalMaterial){
       material.clearcoat=id==='laview'?.55:Math.max(.64,material.clearcoat);
       material.clearcoatRoughness=id==='laview'?.17:.12;
@@ -113,7 +120,8 @@ function finishTrainMaterial(material, grain, {sceneId, id}, clock) {
   }
   const mode=metal?1:paint?2:glass?3:4;
   const underwater=sceneId==='aquarium'&&(metal||paint);
-  material.customProgramCacheKey=()=>`rail-finish-${mode}-${underwater}`;
+  const balanceSilver=(stainless||silverPaint)&&!underwater&&sceneId!=='night';
+  material.customProgramCacheKey=()=>`rail-finish-${mode}-${underwater}-${stainless}-${balanceSilver}`;
   material.onBeforeCompile=shader=>{
     shader.uniforms.trainGrain={value:grain};
     shader.uniforms.wetFinish={value:sceneId==='night'?1:0};
@@ -144,6 +152,7 @@ function finishTrainMaterial(material, grain, {sceneId, id}, clock) {
     }
     shader.fragmentShader=`
       #define TRAIN_FINISH ${mode}
+      #define TRAIN_STAINLESS ${stainless?1:0}
       varying vec3 panelPosition;
       uniform sampler2D trainGrain;
       uniform float wetFinish;
@@ -156,6 +165,10 @@ function finishTrainMaterial(material, grain, {sceneId, id}, clock) {
       float sill = 1. - smoothstep(.69,1.64,panelPosition.y);
       #if TRAIN_FINISH == 1
         // Brushed cross-grain is finer than the panel's broad satin reflection.
+        #if TRAIN_STAINLESS == 1
+          // The packed roughness map otherwise makes the broad sheet too glossy.
+          roughnessFactor = mix(roughnessFactor, .49, .51);
+        #endif
         roughnessFactor += grain*.085 + unevenness*.076;
         diffuseColor.rgb *= 1. + grain*.065 + unevenness*.032 - sill*.052;
       #elif TRAIN_FINISH == 2
@@ -176,6 +189,14 @@ function finishTrainMaterial(material, grain, {sceneId, id}, clock) {
         diffuseColor.a = mix(diffuseColor.a, 1., glassEdge*.18);
       #endif
       #include <opaque_fragment>
+    `);
+    if(balanceSilver)shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>', `
+      #include <aomap_fragment>
+      // Keep the reflection's strength and direction. Temper the tint baked
+      // into the outdoor HDR so broad silver panels keep their base finish.
+      vec3 silverReflection = reflectedLight.indirectSpecular;
+      float silverLuminance = dot(silverReflection, vec3(.2126,.7152,.0722));
+      reflectedLight.indirectSpecular = mix(vec3(silverLuminance),silverReflection,.40);
     `);
   };
 }

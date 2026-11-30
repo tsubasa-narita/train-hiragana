@@ -44,6 +44,12 @@ for(const train of REWARD_3D_TRAINS){
       assert.ok(json.materials.some(m=>m.name.startsWith('RAPIT_UPPER_TAIL_LENS')));
       assert.ok(json.materials.some(m=>m.name.startsWith('RAPIT_IDENTIFICATION_LENS')));
     }
+    if(train.id==='hinotori'){
+      for(const part of ['CAB','COACH']){
+        const paint=json.materials.find(m=>m.name.startsWith(`CAB_PAINT_HINOTORI_${part}`));
+        assert.ok(Number.isInteger(paint?.pbrMetallicRoughness?.baseColorTexture?.index));
+      }
+    }
     assert.ok(json.materials.some(m=>m.pbrMetallicRoughness?.metallicFactor>.5));
     assert.ok(json.buffers.every(b=>!b.uri));assert.ok(json.images.every(i=>i.bufferView!==undefined&&!i.uri));
     assert.ok((await stat(new URL(`../design/reward3d/${train.id}.blend`,import.meta.url))).size>100000);
