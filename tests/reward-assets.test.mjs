@@ -50,6 +50,15 @@ for(const train of REWARD_3D_TRAINS){
         assert.ok(Number.isInteger(paint?.pbrMetallicRoughness?.baseColorTexture?.index));
       }
     }
+    const shinkansenLamp={
+      e5:'canopy-lamp-lens',e6:'e6-cheek-lamp-lens',e923:'923-lamp-lens',
+    }[train.family];
+    if(shinkansenLamp){
+      const cab=json.nodes.find(node=>node.name==='CAB');
+      for(const part of [shinkansenLamp,'nose-hatch-seam']){
+        assert.ok(cab.children.some(index=>json.nodes[index].name.startsWith(part)),`${train.id}/${part}`);
+      }
+    }
     assert.ok(json.materials.some(m=>m.pbrMetallicRoughness?.metallicFactor>.5));
     assert.ok(json.buffers.every(b=>!b.uri));assert.ok(json.images.every(i=>i.bufferView!==undefined&&!i.uri));
     assert.ok((await stat(new URL(`../design/reward3d/${train.id}.blend`,import.meta.url))).size>100000);

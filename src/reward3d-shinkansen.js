@@ -56,9 +56,9 @@ export function createShinkansenModel(cfg){
     batches.get(key).matrices.push(new THREE.Matrix4().multiplyMatrices(carMatrix,helper.matrix));
   };
   const root=yellow?.8:e5?-1.25:-.425;
-  const knots=yellow?[[root,hw,3.65,.65],[2.5,1.67,3.52,.67],[4.15,1.60,2.91,.69],[5.8,1.61,2.54,.72],[8.7,1.58,2.02,.76],[10.8,1.43,1.78,.83],[12.3,.97,1.60,.94],[13.1,.48,1.44,1.02],[front,.035,1.27,1.16]]:
-    e5?[[root,hw,3.65,.65],[1,1.61,3.51,.69],[3.2,1.48,3.15,.73],[5.5,1.25,2.65,.77],[8,.98,2.13,.81],[10.5,.88,1.9,.86],[12.6,.52,1.6,.97],[13.45,.25,1.45,1.1],[front,.035,1.36,1.28]]:
-    [[root,hw,3.65,.65],[1.4,1.425,3.43,.69],[3.1,1.28,2.96,.73],[5.8,1.015,2.36,.78],[8,.75,1.91,.82],[10,.62,1.62,.88],[11.8,.36,1.44,.98],[12.42,.16,1.33,1.13],[front,.032,1.27,1.20]];
+  const knots=yellow?[[root,hw,3.65,.65],[2.5,1.67,3.52,.67],[4.15,1.61,2.81,.69],[5.8,1.64,2.56,.72],[8.7,1.61,2.07,.76],[10.8,1.49,1.79,.83],[12.3,1.16,1.62,.92],[13.1,.72,1.48,1.01],[front,.035,1.28,1.15]]:
+    e5?[[root,hw,3.65,.65],[1,1.61,3.51,.69],[3.2,1.49,3.15,.73],[5.5,1.30,2.65,.77],[8,1.06,2.14,.81],[10.5,.94,1.95,.85],[12.6,.69,1.68,.95],[13.45,.42,1.53,1.07],[front,.035,1.42,1.29]]:
+    [[root,hw,3.65,.65],[1.4,1.425,3.43,.69],[3.1,1.29,2.96,.73],[5.8,1.02,2.39,.78],[8,.79,1.94,.82],[10,.66,1.68,.88],[11.8,.46,1.50,.97],[12.42,.29,1.39,1.09],[front,.032,1.31,1.21]];
   function section(x,cab){
     if(!cab||x<=root)return {w:hw,top:3.65,bottom:.65,exponent:.42};
     return {w:Math.max(.02,hermite(knots,x,1)),top:hermite(knots,x,2),bottom:hermite(knots,x,3),exponent:smooth(.42,.85,(x-root)/(front-root))};
@@ -68,17 +68,35 @@ export function createShinkansenModel(cfg){
     return new THREE.Vector3(x,(s.top+s.bottom)/2+(s.top-s.bottom)/2*Math.sign(c)*Math.pow(Math.abs(c),s.exponent)+lift,s.w*Math.sign(sn)*Math.pow(Math.abs(sn),s.exponent));
   }
   const cut=e5?.6:.80,upper=e5?.642:.831;
-  const bandFractions=yellow?[.18,.318,.342,.361,.410]:[cut,upper];
+  const lowBelt=[.318,.342,1.95],highBelt=[.361,.421,3.38];
+  const bandFractions=yellow?[.18,...lowBelt.slice(0,2),...highBelt.slice(0,2)]:[cut,upper];
   const tau=Math.PI*2, windowAngle=.647;
   const windowStart=yellow?1.25:e5?-1.05:-.3,windowEnd=yellow?4.1:e5?4.1:3.45;
   const windowEdge=angle=>(Math.abs(angle)/.66)**6;
   const angles=[...Array.from({length:65},(_,i)=>i*Math.PI/32),windowAngle,tau-windowAngle];
-  for(const f of bandFractions){const level=2*f-1,a=Math.acos(Math.sign(level)*Math.abs(level)**(1/.42));angles.push(a,Math.PI*2-a);}
+  const angleForFraction=f=>{const level=2*f-1;return Math.acos(Math.sign(level)*Math.abs(level)**(1/.42));};
+  const fractionForAngle=a=>(1+Math.sign(Math.cos(a))*Math.abs(Math.cos(a))**.42)/2;
+  for(const f of bandFractions){const a=angleForFraction(f);angles.push(a,tau-a);}
   angles.sort((a,b)=>a-b);
+  function cabPaintAngle(a,x,f){
+    // Keep each colour region welded to the same shell while its boundaries
+    // travel down the E6 nose or converge into the two 923 paint tips.
+    let target=f;
+    if(yellow){
+      for(const [low,high,tip] of [lowBelt,highBelt]){
+        const falloff=f<low?THREE.MathUtils.smoothstep(f,low-.012,low):THREE.MathUtils.clamp((high-f)/(high-low),0,1);
+        target+=(high-low-.001)*falloff*THREE.MathUtils.smoothstep(x,tip-2.8,tip);
+      }
+    }else if(!e5){
+      const falloff=f<cut?THREE.MathUtils.smoothstep(f,.18,cut):1-THREE.MathUtils.smoothstep(f,upper,.95);
+      target-=.26*falloff*THREE.MathUtils.smoothstep(x,2.2,10.9);
+    }
+    const angle=angleForFraction(target);
+    return a<=Math.PI?angle:tau-angle;
+  }
   function paintRegion(f,x,cab){
     if(!yellow)return f>upper?1:f>cut?2:0;
-    const hasBelt=!cab||x<root+1.15;
-    if(hasBelt&&((f>.318&&f<.342)||(f>.361&&f<.410)))return 2;
+    if([lowBelt,highBelt].some(([low,high,tip])=>f>low&&f<high&&(!cab||x<tip)))return 2;
     return f<.18?0:1;
   }
   function shell(cab){
@@ -86,6 +104,7 @@ export function createShinkansenModel(cfg){
     if(cab) {
       for(let i=1;i<=80;i++)xs.push(root+(front-root)*i/80);
       xs.push(windowStart,windowEnd);
+      if(yellow)xs.push(lowBelt[2],highBelt[2]);
       xs.sort((a,b)=>a-b);
     }
     const positions=[],uv=[],indices=[[],[],[]],stride=angles.length;
@@ -99,14 +118,14 @@ export function createShinkansenModel(cfg){
         else if(x>windowEnd)panelX=smooth(end,front,(x-windowEnd)/(front-windowEnd));
         else panelX=smooth(start,end,(x-windowStart)/(windowEnd-windowStart));
       }
-      positions.push(...surface(panelX,a,cab));
+      positions.push(...surface(panelX,cab?cabPaintAngle(a,panelX,fractionForAngle(a)):a,cab));
       uv.push((x+half)/(cab?half+front:lengthBody),a/tau);
     }
     for(let j=0;j<xs.length-1;j++)for(let k=0;k<stride-1;k++){
       const angle=(angles[k]+angles[k+1])/2;
       if(cab&&xs[j]>=windowStart&&xs[j+1]<=windowEnd&&Math.min(angle,tau-angle)<windowAngle)continue;
       const a=j*stride+k,n=a+1,b=a+stride,bn=b+1;
-      const f=(1+Math.sign(Math.cos(angle))*Math.pow(Math.abs(Math.cos(angle)),.42))/2;
+      const f=fractionForAngle(angle);
       indices[paintRegion(f,(xs[j]+xs[j+1])/2,cab)].push(a,n,b,n,bn,b);
     }
     if(cab){
@@ -114,7 +133,7 @@ export function createShinkansenModel(cfg){
       positions.push(front,(tip.top+tip.bottom)/2,0);uv.push(1,.5);
       const last=(xs.length-1)*stride;
       for(let k=0;k<stride-1;k++){
-        const f=(1+Math.sign(Math.cos((angles[k]+angles[k+1])/2))*Math.pow(Math.abs(Math.cos((angles[k]+angles[k+1])/2)),.42))/2;
+        const f=fractionForAngle((angles[k]+angles[k+1])/2);
         indices[paintRegion(f,front,true)].push(centre,last+k,last+k+1);
       }
     }
@@ -146,12 +165,39 @@ export function createShinkansenModel(cfg){
   }
   const gasket=patch(windowStart-.055,windowEnd+.055,-.678,.678,rubber,true,'cab-window-gasket',.029,true,true);
   const canopy=patch(windowStart,windowEnd,-.66,.66,cabGlass,true,'cab-window-glazing',.043,true);
-  const lampX=yellow?4.9:e5?3.7:3.6,lamps=[];
+  const lamps=[];
   for(const side of [-1,1]){
-    const a=side*(yellow?.69:1.08);
-    lamps.push(patch(lampX-.56,lampX+.56,a-.095,a+.095,rubber,true,'lamp-housing',.019));
-    lamps.push(patch(lampX-.43,lampX+.43,a-.048,a+.048,headlamp,true,'nose-lamp',.035));
+    const bank=(x0,x1,a0,a1,lift,name,material)=>patch(x0,x1,Math.min(side*a0,side*a1),Math.max(side*a0,side*a1),material,true,name,lift);
+    if(e5){
+      // Four lights sit in pairs along the upper edge of the E5 windshield.
+      lamps.push(bank(-.55,.14,.037,.36,.064,'canopy-lamp-housing',rubber));
+      for(const a of [.113,.263])lamps.push(bank(-.38,-.04,a-.043,a+.043,.076,'canopy-lamp-lens',headlamp));
+    }else if(yellow){
+      lamps.push(bank(4.48,5.47,.30,.69,.029,'923-lamp-housing',rubber));
+      for(const a of [.365,.485,.608])lamps.push(bank(4.76,5.21,a-.037,a+.037,.050,'923-lamp-lens',headlamp));
+    }else{
+      lamps.push(bank(2.91,4.38,.96,1.19,.035,'e6-cheek-lamp-housing',rubber));
+      for(const [x,a] of [[3.24,1.035],[3.85,1.097]])lamps.push(bank(x-.20,x+.20,a-.044,a+.044,.055,'e6-cheek-lamp-lens',headlamp));
+    }
   }
+  const hatchSeam=(()=>{
+    const positions=[],uv=[],indices=[],segments=64;
+    for(let i=0;i<=segments;i++){
+      const a=tau*i/segments;
+      const x=front-(yellow?1.14:e5?1.53:1.72)+(yellow?.18:.50)*(1-Math.cos(a));
+      for(const edge of [-1,1]){
+        const p=surface(x+edge*.019,a,true);
+        p.y+=.040*Math.cos(a);p.z+=.040*Math.sin(a);
+        positions.push(...p);uv.push(i/segments,(edge+1)/2);
+      }
+      if(i<segments){const k=2*i;indices.push(k,k+1,k+2,k+1,k+3,k+2);}
+    }
+    const seam=own(new THREE.BufferGeometry());
+    seam.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+    seam.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    seam.setIndex(indices);seam.computeVertexNormals();seam.name='nose-hatch-seam';
+    return seam;
+  })();
   const inspectionPanel=yellow?[
     patch(6.89,8.08,-.29,.29,rubber,true,'inspection-hatch',.014),
     patch(6.95,7.76,-.23,-.033,cabGlass,true,'inspection-glazing',.027),
@@ -244,6 +290,7 @@ export function createShinkansenModel(cfg){
     for(const z of [-1,1])box(dark,(floorStart+floorEnd)/2,.8,z*.6,floorEnd-floorStart,.25,.5);
     if(cab){
       add(gasket.g,gasket.material);add(canopy.g,canopy.material);for(const p of lamps)add(p.g,rear&&p.material===headlamp?tail:p.material);
+      add(hatchSeam,rubber);
       for(const p of inspectionPanel)add(p.g,p.material);
       const dashboardX=windowEnd-.66,dashboardY=section(dashboardX,true).top-.61;
       box(console,dashboardX,dashboardY,0,.72,.23,2.02);
