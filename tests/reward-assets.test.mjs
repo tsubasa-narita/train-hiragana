@@ -30,6 +30,16 @@ for(const train of REWARD_3D_TRAINS){
     for(const name of ['CAB','STANDARD','PANTOGRAPH','AXLE',...(train.greenCars.length?['GREEN']:[])])assert.ok(names.has(name),`${train.id}/${name}`);
     assert.ok(json.materials.some(m=>m.name.startsWith('HEADLAMP')));
     assert.ok(json.materials.some(m=>m.name.startsWith('CAB_GLASS')));
+    if(train.id==='saphir-odoriko'){
+      for(const [prototype,parts] of [
+        ['CAB',['white-roof','skylight-glazing','cab-side-glazing','auxiliary-lamp']],
+        ['STANDARD',['white-roof','skylight-glazing']],
+      ]){
+        const node=json.nodes.find(item=>item.name===prototype);
+        const meshes=node.children.map(index=>json.nodes[index].name);
+        for(const part of parts)assert.ok(meshes.some(name=>name.startsWith(part)),`${prototype}/${part}`);
+      }
+    }
     assert.ok(json.materials.some(m=>m.pbrMetallicRoughness?.metallicFactor>.5));
     assert.ok(json.buffers.every(b=>!b.uri));assert.ok(json.images.every(i=>i.bufferView!==undefined&&!i.uri));
     assert.ok((await stat(new URL(`../design/reward3d/${train.id}.blend`,import.meta.url))).size>100000);

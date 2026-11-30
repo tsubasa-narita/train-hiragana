@@ -112,6 +112,7 @@ export function createExpressModel(config) {
   const glass=material('CAB_GLASS',{color:laview?'#273940':'#304652',metalness:.09,roughness:.15,clearcoat:.80,transparent:true,opacity:.73,depthWrite:false});
   const glassTexture=windowTexture(design.seat);
   const windows=material('PASSENGER_GLASS',{map:glassTexture,metalness:.08,roughness:.26,clearcoat:.62,emissive:'#ffffff',emissiveMap:glassTexture,emissiveIntensity:.19});
+  const roofGlass=saphir?material('SKYLIGHT_GLASS',{color:'#263b4b',metalness:.19,roughness:.17,clearcoat:.8}):null;
   const cabinPlastic=material('CAB_CONSOLE',{color:'#24313b',roughness:.72});
   const gaugePanel=material('CABIN_LIGHT_SCREEN',{color:'#a6c5c7',emissive:'#74adac',emissiveIntensity:.36});
   const headlamp=material('HEADLAMP',{color:'#fff6e5',emissive:'#fff4d9',emissiveIntensity:3.8,roughness:.18});
@@ -131,6 +132,7 @@ export function createExpressModel(config) {
   }
   const block=(finish,...args)=>add(box,finish,...args);
   const sidePanel=(geometry,finish,x,y,side,offset)=>add(geometry,finish,x,y,side*(halfWidth+offset),1,1,1,0,side<0?Math.PI:0);
+  const roofAt=(x,cab)=>THREE.MathUtils.lerp(standardRoof,design.roof,cab?THREE.MathUtils.smoothstep(x,-6,4):0);
   const centre=(design.roof+bottom)/2,halfHeight=(design.roof-bottom)/2;
   function noseX(y,z) {
     const vertical=(y-centre)/halfHeight;
@@ -139,18 +141,23 @@ export function createExpressModel(config) {
     if(rapit)return frontX-design.setback*round-design.taper*(vertical+.31)*.8;
     return frontX-design.setback*round-design.taper*Math.max(0,vertical)**1.25;
   }
+  function bodyPoint(u,angle,cab,lift=0){
+    const [height,z]=superellipse(angle,design.profile);
+    const frontY=centre+height*halfHeight,frontZ=z*halfWidth;
+    const end=cab?noseX(frontY,frontZ):frontX;
+    const x=THREE.MathUtils.lerp(-frontX,end,u);
+    const roof=roofAt(x,cab);
+    return [x,(roof+bottom)/2+height*(roof-bottom)/2+lift*height,frontZ+lift*z];
+  }
   function bodyTube(cab) {
-    return own(surface(22,72,(u,v)=>{
-      const [height,z]=superellipse(v*2*Math.PI,design.profile);
-      const frontY=centre+height*halfHeight,frontZ=z*halfWidth;
-      const end=cab?noseX(frontY,frontZ):frontX;
-      const x=THREE.MathUtils.lerp(-frontX,end,u);
-      const rise=cab?THREE.MathUtils.smoothstep(x,-6,4):0;
-      const roof=THREE.MathUtils.lerp(standardRoof,design.roof,rise);
-      return [x,(roof+bottom)/2+height*(roof-bottom)/2,frontZ];
-    },cab?'cab-shell':'car-shell'));
+    return own(surface(22,72,(u,v)=>bodyPoint(u,v*2*Math.PI,cab),cab?'cab-shell':'car-shell'));
   }
   const cabBody=bodyTube(true),standardBody=bodyTube(false);
+  const saphirRoof=saphir?material('LIVERY_ROOF',{color:'#e1e1d8',metalness:.20,roughness:.36}):null;
+  const saphirWindowBand=saphir?material('LIVERY_WINDOW_BAND',{color:'#3c484c',metalness:.26,roughness:.39}):null;
+  // Match the glazing and body to the same shoulder curve, even on the cab crown.
+  const roofPaint=saphir?[true,false].map(cab=>own(surface(22,36,
+    (u,v)=>bodyPoint(u,(v-.5)*1.68,cab,.014),'white-roof'))):null;
   const gangway=own(panel(1.75,2.48,.17));
   function face(y, z, w, h, power, lift, name, cutout=0) {
     return own(surface(cutout?5:12,48,(u,v)=>{
@@ -174,18 +181,22 @@ export function createExpressModel(config) {
   const glassRim=face(glassY,0,glassWidth+(saphir?.19:.085),glassHeight+(saphir?.23:.085),
     glassPower,.028,'cab-window-gasket',saphir?.86:.91);
   const windscreen=face(glassY,0,glassWidth,glassHeight,glassPower,.048,'cab-window-glazing');
-  const cabMask=saphir?own(surface(10,48,(u,v)=>{
+  const cabMask=saphir?own(surface(14,72,(u,v)=>{
     const angle=v*2*Math.PI;
     const [maskY,maskZ]=superellipse(angle,4),[high,wide]=superellipse(angle,glassPower);
-    const y=THREE.MathUtils.lerp(2.69+maskY*1.235,glassY+high*glassHeight*.485,u);
-    const z=THREE.MathUtils.lerp(maskZ*(1.10+.13*Math.max(0,maskY)),wide*glassWidth*.485,u);
+    // E261's pale face reaches down to the skirt and widens towards the roof.
+    const outerY=maskY>=0?2.64+1.23*maskY:2.64+1.69*maskY;
+    const outerZ=maskZ*THREE.MathUtils.lerp(.61,1.22,THREE.MathUtils.smoothstep(outerY,1.1,3.88));
+    const y=THREE.MathUtils.lerp(outerY,glassY+high*glassHeight*.485,u);
+    const z=THREE.MathUtils.lerp(outerZ,wide*glassWidth*.485,u);
     return [noseX(y,z)+.018,y,z];
   },'cab-mask')):null;
-  const couplerPocket=face(1.21,0,laview?.68:.80,.32,3.6,.022,'coupler-pocket');
+  const couplerPocket=saphir?face(1.23,0,1.12,.48,4,.028,'coupler-pocket'):face(1.21,0,laview?.68:.80,.32,3.6,.022,'coupler-pocket');
   const [lampZ,lampY,lampWidth,lampHeight]=design.lamps;
   const lamps=[-1,1].map(side=>({
-    rim:face(lampY,side*lampZ,lampWidth+(rapit?.065:.105),lampHeight+.071,rapit?2:3.5,.061,'lamp-housing'),
+    rim:face(lampY-(saphir?.07:0),side*lampZ,lampWidth+(rapit?.065:.105),lampHeight+(saphir?.21:.071),rapit?2:3.5,.061,'lamp-housing'),
     lens:face(lampY,side*lampZ,lampWidth,lampHeight,rapit?2:3.5,.079,'nose-lamp'),
+    auxiliary:saphir?face(lampY-.16,side*lampZ,.35,.067,3.5,.079,'auxiliary-lamp'):null,
   }));
   const markerRims=rapit?[-1,1].flatMap(side=>[2.30,3.10].map(y=>({
     socket:face(y,side*1.02,.215,.215,2,.059,'marker-housing'),
@@ -204,7 +215,30 @@ export function createExpressModel(config) {
   const sideWindow=own(rapit?porthole(.80,1.06):panel(lengthWindow,heightWindow,.085));
   const doorFrame=own(panel(.83,1.99,.075)),door=own(panel(.775,1.94,.065)),doorWindow=own(panel(.31,.74,.07));
   const cabSide=own(rapit?porthole(.51,1.01):panel(laview?.60:.92,laview?.78:.7,.105));
-  const skylight=own(panel(1.62,.46,.094));
+  function saphirCabSide(side,frame){
+    return own(surface(4,10,(u,v)=>{
+      const y=THREE.MathUtils.lerp(frame?2.46:2.49,frame?3.48:3.42,v);
+      const x=THREE.MathUtils.lerp(frame?5.83:5.90,8.64-1.56*v-(frame?0:.11),u);
+      const roof=roofAt(x,true);
+      const height=(2*y-roof-bottom)/(roof-bottom);
+      const z=halfWidth*(1-Math.abs(height)**design.profile)**(1/design.profile);
+      return [x,y,side*(z+(frame?.023:.034))];
+    },frame?'cab-side-gasket':'cab-side-glazing'));
+  }
+  const saphirCabWindows=saphir?[-1,1].map(side=>[saphirCabSide(side,true),saphirCabSide(side,false)]):null;
+  const roofWindows=new Map();
+  function roofWindow(x,side,cab,frame){
+    const key=`${cab?x:0}/${side}/${frame}`;
+    if(!roofWindows.has(key))roofWindows.set(key,own(surface(3,20,(u,v)=>{
+      const [vertical,longitudinal]=superellipse(v*2*Math.PI,4.6);
+      const px=x+longitudinal*u*(frame?.86:.81);
+      const angle=.72+vertical*u*(frame?.16:.127);
+      const [height,wide]=superellipse(angle,design.profile);
+      const roof=roofAt(px,cab);
+      return [px-x,(roof+bottom)/2+height*(roof-bottom)/2+(frame?.032:.043),side*(wide*halfWidth+.024)];
+    },frame?'skylight-gasket':'skylight-glazing')));
+    return roofWindows.get(key);
+  }
   const axleParts=[];
   for(const z of [-gauge/2,gauge/2]){
     const wheel=new THREE.CylinderGeometry(.43,.43,.14,20);
@@ -225,13 +259,17 @@ export function createExpressModel(config) {
     carTransform.makeRotationY(rear?Math.PI:0).setPosition(centreX,0,0);
     metadata.push({index,centerX:centreX,green:false,passengerDoorsPerSide:1});
     add(cab?cabBody:standardBody,body);
+    if(saphir)add(roofPaint[cab?0:1],saphirRoof);
     add(gangway,rubber,-frontX,2.12,0,1,1,1,0,-Math.PI/2);
     if(cab){
       add(cap,body);
       if(cabMask)add(cabMask,accent);
       add(glassRim,rubber);
       add(windscreen,glass);
-      for(const {rim,lens} of lamps){add(rim,rubber);add(lens,rear?tail:headlamp);}
+      for(const {rim,lens,auxiliary} of lamps){
+        add(rim,rubber);add(lens,rear?tail:headlamp);
+        if(auxiliary)add(auxiliary,panelMetal);
+      }
       markerRims.forEach(({socket,lens},i)=>{add(socket,panelMetal);add(lens,i%2===0?markerLens:rubber);});
       cheekFlutes.forEach(flute=>add(flute,accent));
       if(servicePanel)add(servicePanel,rubber);
@@ -259,20 +297,33 @@ export function createExpressModel(config) {
     }
     for(const side of [-1,1]){
       const doorX=cab?-frontX+1.48:frontX-1.30;
+      if(saphir){
+        const end=cab?4.45:doorX-.51,start=-frontX+.56;
+        block(saphirWindowBand,(start+end)/2,2.63,side*(halfWidth-.010),end-start,1.24,.047);
+      }
       sidePanel(doorFrame,rubber,doorX,2.02,side,.017);
       sidePanel(door,body,doorX,2.02,side,.027);
       sidePanel(doorWindow,windows,doorX,2.53,side,.035);
       block(panelMetal,doorX+.26,1.87,side*(halfWidth+.05),.028,.15,.034);
-      for(let x=cab?-frontX+3.32:-frontX+1.65;x<(cab?(laview?4.9:5.7):doorX-1.12);x+=rapit?1.52:laview?2.06:2.21){
+      for(let x=cab?-frontX+3.32:-frontX+1.65;x<(cab?(saphir?3.7:laview?4.9:5.7):doorX-1.12);x+=rapit?1.52:laview?2.06:2.21){
         const y=laview?2.34:hinotori&&cab?2.86:2.62;
         sidePanel(windowFrame,rubber,x,y,side,.034);
         sidePanel(sideWindow,windows,x,y,side,.046);
-        if(saphir)add(skylight,glass,x,3.67,side*(halfWidth-.30),1,1,1,side*-.89,side<0?Math.PI:0);
+        if(saphir){
+          add(roofWindow(x,side,cab,true),rubber,x);
+          add(roofWindow(x,side,cab,false),roofGlass,x);
+        }
       }
-      if(cab)sidePanel(cabSide,glass,laview?6.34:6.96,3.00,side,.016);
-      if(!laview&&!rapit){
+      if(cab&&saphir){
+        const [frame,glazing]=saphirCabWindows[side===1?1:0];
+        add(frame,rubber);add(glazing,roofGlass);
+        sidePanel(doorFrame,rubber,5.1,2.18,side,.017);
+        sidePanel(door,body,5.1,2.18,side,.027);
+        sidePanel(doorWindow,roofGlass,5.1,2.71,side,.035);
+      }else if(cab)sidePanel(cabSide,glass,laview?6.34:6.96,3.00,side,.016);
+      if(hinotori){
         const end=cab?frontX-design.setback-.40:frontX-.36,start=-frontX+.33;
-        block(accent,(start+end)/2,hinotori?1.67:3.49,side*(halfWidth-.027),end-start,hinotori?.038:.092,.065);
+        block(accent,(start+end)/2,1.67,side*(halfWidth-.027),end-start,.038,.065);
       }
       for(const x of [-3.7,1.2,4.3])block(equipment,x,.79,side*.64,1.65,.29,.59);
       for(const bx of [-6.8,6.8])block(equipment,bx,.65,side*(gauge/2+.17),3.05,.27,.13);
