@@ -40,6 +40,10 @@ for(const train of REWARD_3D_TRAINS){
         for(const part of parts)assert.ok(meshes.some(name=>name.startsWith(part)),`${prototype}/${part}`);
       }
     }
+    if(train.id==='rapit'){
+      assert.ok(json.materials.some(m=>m.name.startsWith('RAPIT_UPPER_TAIL_LENS')));
+      assert.ok(json.materials.some(m=>m.name.startsWith('RAPIT_IDENTIFICATION_LENS')));
+    }
     assert.ok(json.materials.some(m=>m.pbrMetallicRoughness?.metallicFactor>.5));
     assert.ok(json.buffers.every(b=>!b.uri));assert.ok(json.images.every(i=>i.bufferView!==undefined&&!i.uri));
     assert.ok((await stat(new URL(`../design/reward3d/${train.id}.blend`,import.meta.url))).size>100000);

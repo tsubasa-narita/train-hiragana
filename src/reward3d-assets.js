@@ -189,7 +189,11 @@ export function createBlenderTrainModel(config){
   const grain=sceneryDetailTexture();textures.add(grain);
   const geometryCache=new Map(),materialCache=new Map(),textureCache=new Map(),batches=new Map();
   function material(original,rear=false){
-    const tail=rear&&original.name.startsWith('HEADLAMP'),key=`${original.uuid}/${tail}`;
+    const headlamp=original.name.startsWith('HEADLAMP');
+    const rapit=cfg.id==='rapit';
+    const tail=rear&&(rapit?original.name.startsWith('RAPIT_UPPER_TAIL_LENS'):headlamp);
+    const unlit=rear&&rapit&&headlamp;
+    const key=`${original.uuid}/${tail}/${unlit}`;
     if(materialCache.has(key))return materialCache.get(key);
     const value=original.clone();materials.add(value);materialCache.set(key,value);
     for(const key of Object.keys(value))if(value[key]?.isTexture){
@@ -200,7 +204,8 @@ export function createBlenderTrainModel(config){
     if(cfg.id==='toyoko'&&original.name.startsWith('CAB_MASK')){value.color.set('#071014');value.metalness=.02;value.roughness=.22;value.clearcoat=.25;value.envMapIntensity=.5;}
     finishTrainMaterial(value,grain,cfg,clock);
     if(tail){value.color.set('#bd263e');value.emissive.set('#ff193e');value.emissiveIntensity=1.8;}
-    else if(original.name.startsWith('HEADLAMP'))headlights.push(value);
+    else if(unlit){value.color.set('#3e4349');value.emissiveIntensity=0;}
+    else if(headlamp)headlights.push(value);
     if(original.name.startsWith('CABIN_LIGHT'))value.emissiveIntensity=cfg.sceneId==='night'?1.1:.32;
     return value;
   }

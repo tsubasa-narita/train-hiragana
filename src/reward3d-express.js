@@ -6,7 +6,7 @@ const designs = {
   hinotori: { roof:4.04, setback:1.52, taper:.52, profile:4.4, glass:[2.96,1.61,2.04,3.8], lamps:[.48,1.93,.84,.095], seat:'#aa5547', metal:.47 },
   laview: { roof:3.91, setback:2.58, taper:.04, profile:3.9, glass:[2.99,2.25,1.46,2.02], lamps:[.99,2.02,.26,.085], seat:'#f1bb32', metal:.76 },
   'saphir-odoriko': { roof:3.94, setback:1.36, taper:.62, profile:4.8, glass:[2.88,1.96,1.64,3.5], lamps:[.88,1.55,.39,.145], seat:'#b89664', metal:.32 },
-  rapit: { roof:4.11, setback:1.55, taper:1.75, profile:3.7, glass:[3.20,1.80,.88,4.0], lamps:[1.02,2.72,.22,.22], seat:'#80654f', metal:.28 },
+  rapit: { roof:4.11, setback:1.55, taper:1.75, profile:3.7, glass:[3.20,1.80,.88,5.0], lamps:[1.13,2.37,.17,.17], seat:'#80654f', metal:.28 },
 };
 
 function superellipse(angle, power) {
@@ -118,6 +118,8 @@ export function createExpressModel(config) {
   const headlamp=material('HEADLAMP',{color:'#fff6e5',emissive:'#fff4d9',emissiveIntensity:3.8,roughness:.18});
   const tail=material('TAILLAMP',{color:'#ba1029',emissive:'#f70e26',emissiveIntensity:1.2});
   const markerLens=material('MARKER_LENS',{color:'#471d25',roughness:.19,clearcoat:.85});
+  const tailPosition=rapit?material('RAPIT_UPPER_TAIL_LENS',{color:'#2e202c',roughness:.23,clearcoat:.65}):null;
+  const identification=rapit?material('RAPIT_IDENTIFICATION_LENS',{color:'#a99771',emissive:'#ba8541',emissiveIntensity:.45,roughness:.28}):null;
   const box=own(new THREE.BoxGeometry(1,1,1)),pantoBox=own(box.clone());
   pantoBox.name='pantograph';
   const pose=new THREE.Object3D(),carTransform=new THREE.Matrix4();
@@ -138,7 +140,11 @@ export function createExpressModel(config) {
     const vertical=(y-centre)/halfHeight;
     const radius=(Math.abs(vertical)**design.profile+Math.abs(z/halfWidth)**design.profile)**(1/design.profile);
     const round=laview?1-Math.sqrt(Math.max(0,1-radius**2)):.59*radius**2+.41*radius**5;
-    if(rapit)return frontX-design.setback*round-design.taper*(vertical+.31)*.8;
+    if(rapit){
+      // The lower skirt of the iron mask is flatter than the dome above it.
+      const skirt=1-THREE.MathUtils.smoothstep(y,1.05,2.23);
+      return frontX-design.setback*round-design.taper*(vertical+.31)*.8+skirt*.30*(z/halfWidth)**2;
+    }
     return frontX-design.setback*round-design.taper*Math.max(0,vertical)**1.25;
   }
   function bodyPoint(u,angle,cab,lift=0){
@@ -198,18 +204,20 @@ export function createExpressModel(config) {
     lens:face(lampY,side*lampZ,lampWidth,lampHeight,rapit?2:3.5,.079,'nose-lamp'),
     auxiliary:saphir?face(lampY-.16,side*lampZ,.35,.067,3.5,.079,'auxiliary-lamp'):null,
   }));
-  const markerRims=rapit?[-1,1].flatMap(side=>[2.30,3.10].map(y=>({
-    socket:face(y,side*1.02,.215,.215,2,.059,'marker-housing'),
-    lens:face(y,side*1.02,.145,.145,2,.079,'marker-lens'),
+  const markerRims=rapit?[-1,1].flatMap(side=>[2.77,3.16].map((y,position)=>({
+    socket:face(y,side*1.13,.222,.222,2,.059,'marker-housing'),
+    lens:face(y,side*1.13,.153,.153,2,.079,'marker-lens'),
+    position,
   }))):[];
-  const cheekFlutes=rapit?[-1,1].flatMap(side=>[2.26,2.69,3.08].map(y=>own(surface(8,4,(u,v)=>{
-    const py=y+.18*u+(v-.5)*Math.sin(Math.PI*u)*.11,pz=side*(1.095+.26*u);
+  const cheekFlutes=rapit?[-1,1].flatMap(side=>[2.37,2.77,3.16].map(y=>own(surface(8,4,(u,v)=>{
+    const py=y+.115*u+(v-.5)*Math.sin(Math.PI*u)*.13,pz=side*(1.13+.245*u);
     return [noseX(py,pz)+.042+Math.sin(Math.PI*u)*.048,py,pz];
   },'cheek-flute')))):[];
   const servicePanel=rapit?own(surface(3,32,(u,v)=>{
     const z=(v-.5)*2.34,y=1.16-.23*(Math.abs(z)/1.17)**1.8+(u-.5)*.014;
     return [noseX(y,z)+.026,y,z];
   },'nose-service-panel-seam')):null;
+  const serviceFastener=rapit?own(new THREE.SphereGeometry(.034,8,5)):null;
   const lengthWindow=laview?1.58:hinotori?1.64:1.72,heightWindow=laview?1.35:hinotori?1.02:1.04;
   const windowFrame=own(rapit?porthole(.88,1.14):panel(lengthWindow+.085,heightWindow+.085,.11));
   const sideWindow=own(rapit?porthole(.80,1.06):panel(lengthWindow,heightWindow,.085));
@@ -267,12 +275,21 @@ export function createExpressModel(config) {
       add(glassRim,rubber);
       add(windscreen,glass);
       for(const {rim,lens,auxiliary} of lamps){
-        add(rim,rubber);add(lens,rear?tail:headlamp);
+        add(rim,rubber);add(lens,rear?(rapit?markerLens:tail):headlamp);
         if(auxiliary)add(auxiliary,panelMetal);
       }
-      markerRims.forEach(({socket,lens},i)=>{add(socket,panelMetal);add(lens,i%2===0?markerLens:rubber);});
+      for(const {socket,lens,position} of markerRims){
+        add(socket,panelMetal);
+        add(lens,position===0?identification:rear?tail:tailPosition);
+      }
       cheekFlutes.forEach(flute=>add(flute,accent));
-      if(servicePanel)add(servicePanel,rubber);
+      if(servicePanel){
+        add(servicePanel,rubber);
+        for(const z of [-1.04,-.77,-.51,-.25,0,.25,.51,.77,1.04]){
+          const y=1.16-.23*(Math.abs(z)/1.17)**1.8;
+          add(serviceFastener,panelMetal,noseX(y,z)+.026,y,z);
+        }
+      }
       const dashY=glassY-glassHeight*.39;
       const dashX=noseX(dashY-.22,glassWidth*.43)-.69;
       block(cabinPlastic,dashX,dashY-.16,0,.94,.27,glassWidth*.81);
