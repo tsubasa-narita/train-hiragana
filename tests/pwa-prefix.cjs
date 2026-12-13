@@ -30,11 +30,21 @@ const assert = require('node:assert/strict');
     const cdp=await context.newCDPSession(page);
     await cdp.send('Page.enable');
     assert.deepEqual((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors,[]);
+    await page.evaluate(async()=>{
+      const {movieFor,fetchMovie}=await import('./src/reward-movies.js');
+      await fetchMovie(movieFor('toyoko'));
+    });
     await page.locator('[data-action="settings"]').click();
     await context.setOffline(true);
     await page.reload(); await page.locator('.settings').waitFor();
     await page.goBack(); await page.locator('.home').waitFor();
     assert.equal(await page.url(),base);
+    await page.evaluate(async()=>{
+      const {showTrainReward}=await import('./src/reward.js');
+      showTrainReward({train:{id:'toyoko',sceneId:'movie'},sound:false});
+    });
+    await page.waitForFunction(()=>document.querySelector('.reward-movie')?.currentTime>.1);
+    await page.locator('[data-reward="continue"]').click();
     console.log('GitHub Pages prefix passed: Chromium reports zero installability errors, correct service worker scope, offline reload and Back. No app was installed on the host.');
   } finally {
     await context?.close();

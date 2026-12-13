@@ -282,3 +282,13 @@
   .reward-footer { gap: 4px; }
   .reward-dialog.arrived .reward-controls { padding-top: 5px; }
 }
+
+.reward-cinema[data-scenario="movie"] .reward-scene {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  max-height: calc(100dvh - 160px);
+  background: #07131b;
+}
+.reward-movie { display: block; width: 100%; height: 100%; object-fit: contain; }

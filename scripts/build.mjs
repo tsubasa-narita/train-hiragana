@@ -9,4 +9,8 @@ for (const file of ['index.html', '.nojekyll', 'manifest.webmanifest', 'sw.js', 
       !(path.startsWith('assets/voice/announcements-lite/') && path.endsWith('.wav'));
   },
 });
+await cp('train-movies','dist/train-movies',{
+  recursive:true,
+  filter:path=>path==='train-movies'||/\.(html|jpg)$/.test(path)
+});
 console.log('Built static site in dist/ (also directly publishable from main /).');

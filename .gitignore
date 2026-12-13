@@ -2,6 +2,8 @@ node_modules/
 .tools/
 dist/
 test-results/
+# Local full-resolution previews. Only the compressed CG films ship.
+train-movies/*.mp4
 __pycache__/
 *.pyc
 *.tmp

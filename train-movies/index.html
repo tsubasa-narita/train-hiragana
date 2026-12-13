@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ごほうび電車 ｜ 10秒シアター</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#183857,transparent 65%),#07111e;color:#f5f8ff;font-family:system-ui,sans-serif}main{max-width:1140px;margin:auto;padding:3vw 4vw 60px}h1{font-size:clamp(22px,4vw,34px);letter-spacing:.06em;margin:8px 0 18px}video{width:100%;aspect-ratio:16/9;border-radius:14px;background:black;display:block;box-shadow:0 5px 36px #0006}p{font-size:13px;line-height:1.85;color:#b4c5da}a{color:#76e4dc}small{color:#72edd5;letter-spacing:.15em}button{font:inherit;cursor:pointer;text-align:left;background:#112337;color:#e7f0ff;border:1px solid #324458;border-radius:12px;padding:13px}button[aria-pressed=true]{background:#1d414e;border-color:#7cf4d1;color:#9af8de}nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:10px;margin:18px 0 26px}span{display:block;font-size:12px;color:#bbcfdf;margin-top:4px}b{font-weight:650}header{display:flex;align-items:center;justify-content:space-between;gap:14px}header a{font-size:13px;white-space:nowrap}
+nav{grid-template-columns:repeat(4,minmax(0,1fr))}
+button{overflow:hidden;padding:0 0 12px;transition:background .2s}
+button:hover{background:#22415a}
+button img{display:block;width:100%;aspect-ratio:16/9;margin-bottom:9px}
+button b,button span{display:block;padding:0 10px}
+button:focus-visible{outline:3px solid #ffe086;outline-offset:3px}
+button[aria-pressed=true]{box-shadow:0 0 0 2px #7cf4d1}
+@media(max-width:780px){
+nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+body{font-size:14px}
+button span{font-size:11px}
+}
+</style>
+<main><small>ごほうび電車　／　3DCG　・　各10秒</small>
+<header><h1>東横線</h1><a download>動画を保存 ↓</a></header>
+<video controls playsinline preload="metadata"></video>
+<nav aria-label="電車を選ぶ"></nav>
+<p>実車をモチーフにしたオリジナルCGです。風景は架空のもので、走行音は合成音です。背景と照明には <a href="https://polyhaven.com/license">Poly Haven（CC0）</a>の Shanghai Bund、Qwantani Sunrise、Venice Sunset、Alps Field、Shanghai Riverside を使用しています。</p>
+</main>
+<script>
+const films=[
+ ['toyoko','東横線','光のトンネルから夜の街へ'],
+ ['nanbu','南武線','赤い鉄橋を空から追って'],
+ ['saphir','サフィール踊り子','夕映えの海上を駆ける'],
+ ['asoboy','あそぼーい！','花畑の向こうから'],
+ ['yokosuka','横須賀線','水辺の高架線'],
+ ['shonan','湘南新宿ライン','夕焼けの旅'],
+ ['saikyo','埼京線','夜空の街']
+];
+const v=document.querySelector('video');
+const base=location.protocol==='file:'?'':'../assets/movies/';
+document.querySelector('header a').href=base+'toyoko.mp4';
+v.src=base+'toyoko.mp4#t=0.05';
+films.forEach(([file,name,title],i)=>{
+ const b=document.createElement('button');
+ b.innerHTML='<img src="'+file+'.jpg" alt=""><b>'+name+'</b><span>'+title+'</span>';b.setAttribute('aria-pressed',i===0);
+ b.onclick=()=>{
+  document.querySelector('[aria-pressed=true]').setAttribute('aria-pressed',false);b.setAttribute('aria-pressed',true);
+  document.querySelector('h1').textContent=name;
+  v.src=document.querySelector('header a').href=base+file+'.mp4';v.play();
+  if(v.getBoundingClientRect().top<0)v.scrollIntoView({block:'center'});
+ };
+ document.querySelector('nav').append(b);
+})
+</script></html>

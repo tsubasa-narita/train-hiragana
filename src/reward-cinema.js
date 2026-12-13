@@ -1,3 +1,4 @@
+import {previewMovie,claimMovie,recordLegacy,movieFor,fetchMovie,createMovieScene} from './reward-movies.js';
 import { stopVoice } from './voice.js';
 import {REWARD_DURATION,rewardMoment,chapterText} from './reward-timeline.js';
 import {unlockRewardAudio,playRewardSound} from './reward-audio.js';
@@ -7,12 +8,27 @@ import { REWARD_3D_TRAINS, isShinkansen } from './reward3d-catalog.js';
 import {resolveRewardExperience,rewardScenario,previewRewardExperience,chooseRewardExperience} from './reward3d-scenarios.js';
 import {createRewardPreloader} from './reward-preload.js';
 const preloader=createRewardPreloader({preview:()=>previewRewardExperience(),claim:plan=>chooseRewardExperience(undefined,Math.random,plan)});
-export function preloadTrainReward(){return preloader.warm();}
+let warmTimer;
+export function preloadTrainReward(){
+  const movie=previewMovie();
+  if(!movie)return preloader.warm();
+  warmTimer??=setTimeout(()=>{warmTimer=null;fetchMovie(movie).catch(()=>{});},750);
+  return movie;
+}
+function nextReward(requested){
+  if(requested?.sceneId==='movie'&&movieFor(requested.id))return {...movieFor(requested.id)};
+  if(REWARD_TRAINS.some(train=>train.id===requested?.id))return resolveRewardExperience(requested);
+  const movie=claimMovie();
+  if(movie)return movie;
+  const train=preloader.take();
+  recordLegacy(train);
+  return train;
+}
 
 export const REWARD_TRAINS = REWARD_3D_TRAINS;
 export const REWARD_BOOK_IDS = Object.freeze(Object.fromEntries(REWARD_TRAINS.map(train=>[train.id,train.bookId])));
 export function rewardBookId(train,trains) {
-  const id=Object.hasOwn(REWARD_BOOK_IDS,train?.id)?REWARD_BOOK_IDS[train.id]:null;
+  const id=train?.sceneId==='movie'?movieFor(train.id)?.bookId:Object.hasOwn(REWARD_BOOK_IDS,train?.id)?REWARD_BOOK_IDS[train.id]:null;
   return trains.some(item=>item.id===id)?id:null;
 }
 let activeClose,previousId;
@@ -24,7 +40,8 @@ export function stopTrainReward(){activeClose?.(false);}
 export function showTrainReward({ train:requested, sound=true, speak, kana=text=>text, onDone, onBook, onPlayed, onSoundChange,
   loadScene=()=>import('./reward3d.js') }={}){
   stopTrainReward();unlockRewardAudio(sound);
-  const current=REWARD_TRAINS.some(train=>train.id===requested?.id)?resolveRewardExperience(requested):preloader.take();
+  clearTimeout(warmTimer);warmTimer=null;
+  const current=nextReward(requested),movie=current.sceneId==='movie';
   current.played=requested?.id===current.id&&requested?.played===true;
   const dialog=document.createElement('dialog');dialog.className='reward-dialog reward-cinema';
   dialog.setAttribute('aria-labelledby','reward-title');
@@ -50,14 +67,14 @@ export function showTrainReward({ train:requested, sound=true, speak, kana=text=
   let scene,closed=false,loadingScene=false,runSound=()=>{},fallbackTimer,loadTimer,loadVersion=0,wasPlaying=false;
   let fallbackElapsed=0,fallbackStarted=0;
   let phase='loading',chapter='',soundVersion=0;
-  function soundAt(offset=0){return playRewardSound(sound,{duration:Math.max(.2,REWARD_DURATION/1000-offset),sceneId:current.sceneId,offset,shinkansen:isShinkansen(current)});}
+  function soundAt(offset=0){if(movie&&scene)return ()=>{};return playRewardSound(sound,{duration:Math.max(.2,REWARD_DURATION/1000-offset),sceneId:current.sceneId,offset,shinkansen:isShinkansen(current)});}
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function labels(){
     const title=get('#reward-title');
     const parts=current.id==='shonan-shinjuku'?['しょうなん','しんじゅくらいん']:[current.name];
     title.innerHTML=parts.map(part=>`<span>${kana(part)}</span>`).join('');
     title.classList.toggle('reward-long-title',parts.length>1);
-    get('.reward-model-name').textContent=rewardScenario(current.sceneId).name;
+    get('.reward-model-name').textContent=current.title??rewardScenario(current.sceneId).name;
     dialog.dataset.scenario=current.sceneId;
     dialog.style.setProperty('--train-color',current.color);
     canvas.setAttribute('aria-label',`${kana(current.name)}が線路と風景の中を走る3Dアニメーション`);
@@ -80,7 +97,7 @@ export function showTrainReward({ train:requested, sound=true, speak, kana=text=
     if(current.played){scene?.seek?.(REWARD_DURATION);finish();return;}
     if(document.hidden){wasPlaying=true;controls('waiting');return;}
     clearTimeout(fallbackTimer);runSound();stopVoice();controls('running');progress.style.transform='scaleX(0)';
-    chapter='';status.textContent=scene?chapterText('anticipation',current.sceneId):'ごほうびの でんしゃだよ！';
+    chapter='';status.textContent=movie?'しゅっぱつ！':scene?chapterText('anticipation',current.sceneId):'ごほうびの でんしゃだよ！';
     if(sound)speak?.(current.name);
     runSound=soundAt();
     if(scene)scene.play();else startFallback(0);
@@ -102,19 +119,21 @@ export function showTrainReward({ train:requested, sound=true, speak, kana=text=
     loading.hidden=false;fallback.hidden=true;canvas.hidden=false;progress.style.transform='scaleX(0)';
     clearTimeout(loadTimer);loadTimer=setTimeout(()=>{if(!closed&&version===loadVersion){loadVersion++;useFallback();}},12000);
     try{
-      const module=await loadScene();if(closed||version!==loadVersion)return;
+      const module=movie?{createReward3D:createMovieScene}:await loadScene();if(closed||version!==loadVersion)return;
       if(module.prepareReward3D)await module.prepareReward3D(current);if(closed||version!==loadVersion)return;
       scene=module.createReward3D(canvas,current,{
         reduced,onFrame:t=>{
           if(closed)return;progress.style.transform=`scaleX(${t})`;
           const next=rewardMoment(t*REWARD_DURATION).chapter;
-          if(phase==='running'&&next!==chapter){chapter=next;dialog.dataset.chapter=next;status.textContent=chapterText(next,current.sceneId);}
+          if(!movie&&phase==='running'&&next!==chapter){chapter=next;dialog.dataset.chapter=next;status.textContent=chapterText(next,current.sceneId);}
         },
         onComplete:finish,onError:useFallback,
+        onMuted:()=>{sound=false;labels();},
       });
-      if(!current.played)await scene.preparePlayback?.();
+      scene.setSound?.(sound);
+      if(movie||!current.played)await scene.preparePlayback?.();
       if(closed||version!==loadVersion){scene?.dispose();scene=null;return;}
-      clearTimeout(loadTimer);dialog.dataset.renderer='webgl';loadingScene=false;loading.hidden=true;run();
+      clearTimeout(loadTimer);dialog.dataset.renderer=movie?'movie':'webgl';loadingScene=false;loading.hidden=true;run();
     }catch{if(!closed&&version===loadVersion)useFallback();}
   }
   const close=(continueGame=true)=>{
@@ -134,7 +153,7 @@ export function showTrainReward({ train:requested, sound=true, speak, kana=text=
   }
   activeClose=close;labels();
   button('mute').onclick=async()=>{
-    sound=!sound;onSoundChange?.(sound);labels();runSound();stopVoice();
+    sound=!sound;scene?.setSound?.(sound);onSoundChange?.(sound);labels();runSound();stopVoice();
     const version=++soundVersion;
     await unlockRewardAudio(sound);
     if(!closed&&!document.hidden&&sound&&phase==='running'&&version===soundVersion)
