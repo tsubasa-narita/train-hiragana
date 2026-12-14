@@ -19,19 +19,19 @@ button span{font-size:11px}
 </style>
 <main><small>ごほうび電車　／　3DCG　・　各10秒</small>
 <header><h1>東横線</h1><a download>動画を保存 ↓</a></header>
-<video controls playsinline preload="metadata"></video>
+<video controls playsinline preload="metadata" poster="toyoko.jpg" aria-label="東横線 オーロラと観覧車"></video>
 <nav aria-label="電車を選ぶ"></nav>
-<p>実車をモチーフにしたオリジナルCGです。風景は架空のもので、走行音は合成音です。背景と照明には <a href="https://polyhaven.com/license">Poly Haven（CC0）</a>の Shanghai Bund、Qwantani Sunrise、Venice Sunset、Alps Field、Shanghai Riverside を使用しています。</p>
+<p>実車をモチーフにしたオリジナルCGです。架空の風景に3DモデルとAI生成の遠景を組み合わせています。走行音は合成音です。照明と反射には <a href="https://polyhaven.com/license">Poly Haven（CC0）</a>の Shanghai Bund、Qwantani Sunrise、Venice Sunset、Alps Field、Shanghai Riverside を使用しています。</p>
 </main>
 <script>
 const films=[
- ['toyoko','東横線','光のトンネルから夜の街へ'],
- ['nanbu','南武線','赤い鉄橋を空から追って'],
- ['saphir','サフィール踊り子','夕映えの海上を駆ける'],
- ['asoboy','あそぼーい！','花畑の向こうから'],
- ['yokosuka','横須賀線','水辺の高架線'],
- ['shonan','湘南新宿ライン','夕焼けの旅'],
- ['saikyo','埼京線','夜空の街']
+ ['toyoko','東横線','オーロラと観覧車'],
+ ['nanbu','南武線','大きな滝と赤い鳥'],
+ ['saphir','サフィール踊り子','イルカと海を走ろう'],
+ ['asoboy','あそぼーい！','気球とお花畑'],
+ ['yokosuka','横須賀線','ジンベエザメと海の中'],
+ ['shonan','湘南新宿ライン','桜とこいのぼり'],
+ ['saikyo','埼京線','夜空に開く花火']
 ];
 const v=document.querySelector('video');
 const base=location.protocol==='file:'?'':'../assets/movies/';
@@ -43,6 +43,8 @@ films.forEach(([file,name,title],i)=>{
  b.onclick=()=>{
   document.querySelector('[aria-pressed=true]').setAttribute('aria-pressed',false);b.setAttribute('aria-pressed',true);
   document.querySelector('h1').textContent=name;
+  v.poster=file+'.jpg';
+  v.setAttribute('aria-label',name+' '+title);
   v.src=document.querySelector('header a').href=base+file+'.mp4';v.play();
   if(v.getBoundingClientRect().top<0)v.scrollIntoView({block:'center'});
  };

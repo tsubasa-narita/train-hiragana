@@ -5,13 +5,13 @@ const extras = [
   {id:'asoboy',name:'あそぼーい',model:'キハ183系',image:'go-home-asoboy.webp',color:'#262732',bookId:'asoboy'}
 ];
 export const MOVIES = [
-  ['toyoko','toyoko','ひかりの トンネル'],
-  ['nanbu','nanbu','そらから てっきょうへ'],
-  ['saphir-odoriko','saphir','きらめく うみの うえ'],
-  ['asoboy','asoboy','おはなばたけの むこうから'],
-  ['yokosuka','yokosuka','みずべの こうかせん'],
-  ['shonan-shinjuku','shonan','ゆうやけの たび'],
-  ['saikyo','saikyo','よぞらの まち']
+  ['toyoko','toyoko','おーろらと かんらんしゃ'],
+  ['nanbu','nanbu','おおきな たきと あかい とり'],
+  ['saphir-odoriko','saphir','いるかと うみを はしろう'],
+  ['asoboy','asoboy','ききゅうと おはなばたけ'],
+  ['yokosuka','yokosuka','じんべえざめと うみの なか'],
+  ['shonan-shinjuku','shonan','さくらと こいのぼり'],
+  ['saikyo','saikyo','よぞらに ひらく はなび']
 ].map(([id,file,title])=>({
   ...[...REWARD_3D_TRAINS,...extras].find(t=>t.id===id),sceneId:'movie',file,title
 }));
