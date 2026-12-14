@@ -1,10 +1,14 @@
 import {REWARD_3D_TRAINS} from './reward3d-catalog.js';
 
 const extras = [
+  {id:'keihin-tohoku',name:'けいひんとうほくせん',model:'E233系1000番台',image:'go-home-keihin-tohoku.webp',color:'#4d9fcc',bookId:'keihin-tohoku'},
   {id:'nanbu',name:'なんぶせん',model:'E233系8000番台',image:'extra-nanbu.webp',color:'#ffcb24',bookId:'nanbu'},
   {id:'asoboy',name:'あそぼーい',model:'キハ183系',image:'go-home-asoboy.webp',color:'#262732',bookId:'asoboy'}
 ];
 export const MOVIES = [
+  ['yamanote','yamanote','ひこうきと そらの たび'],
+  ['keihin-tohoku','keihin','おおきな ふねと よっと'],
+  ['laview','laview','もみじと ろーぷうぇい'],
   ['toyoko','toyoko','おーろらと かんらんしゃ'],
   ['nanbu','nanbu','おおきな たきと あかい とり'],
   ['saphir-odoriko','saphir','いるかと うみを はしろう'],
@@ -18,7 +22,7 @@ export const MOVIES = [
 
 // Alternate films and the original interactive renderer. Reserve only one
 // download and never consume a film for a quiz abandoned before the reward.
-const key='train-movie-bag-v1';
+const key='train-movie-bag-v2';
 let state, pending;
 function read(){
   if(state)return state;
@@ -36,8 +40,8 @@ export function previewMovie(){
   if(legacy || !globalThis.HTMLVideoElement)return;
   if(pending)return pending;
   const available=MOVIES.filter(m=>bag.includes(m.id));
-  // On first use introduce one of the four new trains, then cover all seven.
-  const pool=available.length?available:last?MOVIES:MOVIES.slice(0,4);
+  // Introduce a new film before continuing through the complete catalogue.
+  const pool=available.length?available:last?MOVIES:MOVIES.slice(0,3);
   const different=pool.filter(m=>m.id!==last);
   const choices=different.length?different:pool;
   return pending=choices[Math.floor(Math.random()*choices.length)];

@@ -5,9 +5,9 @@ import {MOVIES,previewMovie,claimMovie,recordLegacy} from '../src/reward-movies.
 import {rewardBookId} from '../src/reward.js';
 import {TRAINS} from '../src/data.js';
 
-test('the seven CG films have matching books, fast-start H.264 video and AAC sound',async()=>{
+test('the ten CG films have matching books, fast-start H.264 video and AAC sound',async()=>{
   const dir=new URL('../assets/movies/',import.meta.url);
-  assert.equal(MOVIES.length,7);
+  assert.equal(MOVIES.length,10);
   assert.deepEqual((await readdir(dir)).filter(name=>name.endsWith('.mp4')).sort(),MOVIES.map(m=>m.file+'.mp4').sort());
   for(const movie of MOVIES){
     assert.equal(rewardBookId(movie,TRAINS),movie.id);
@@ -35,6 +35,7 @@ test('reservations are stable and films alternate with the original courses with
   const seen=new Set();
   for(let i=0;i<MOVIES.length;i++){
     const plan=previewMovie();
+    if(i===0)assert.ok(['yamanote','keihin-tohoku','laview'].includes(plan.id));
     assert.equal(previewMovie(),plan);
     assert.equal(claimMovie().id,plan.id);
     seen.add(plan.id);

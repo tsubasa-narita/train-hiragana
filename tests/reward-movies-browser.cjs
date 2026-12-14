@@ -12,7 +12,7 @@ const {spawn}=require('node:child_process');
   page.on('pageerror',e=>errors.push(e.message));
   page.on('request',r=>{if(r.url().endsWith('.mp4'))requests.push(r.url());});
   await page.addInitScript(()=>{
-    localStorage.setItem('train-movie-bag-v1',JSON.stringify({bag:['nanbu']}));
+    localStorage.setItem('train-movie-bag-v2',JSON.stringify({bag:['nanbu']}));
     localStorage.setItem('train-hiragana-v1',JSON.stringify({sound:false,rows:['あ'],findCompounds:'off'}));
   });
   await page.goto('http://127.0.0.1:4378/');
@@ -33,7 +33,7 @@ const {spawn}=require('node:child_process');
   await page.locator('[data-reward="book"]').click();
   assert.ok((await page.locator('body').innerText()).includes('なんぶせん'));
   const movies=await page.evaluate(async()=> (await import('./src/reward-movies.js')).MOVIES);
-  assert.equal(movies.length,7);
+  assert.equal(movies.length,10);
   for(const train of movies){
    await page.evaluate(async train=>{
     const r=await import('./src/reward.js');
@@ -52,15 +52,15 @@ const {spawn}=require('node:child_process');
   assert.equal(await page.locator('video').evaluate(v=>v.paused),true);
   await page.goto('http://127.0.0.1:4378/train-movies/index.html');
   const tiles=page.locator('nav button');
-  assert.equal(await tiles.count(),7);
+  assert.equal(await tiles.count(),movies.length);
   assert.ok(await page.evaluate(()=>[...document.images].every(img=>img.naturalWidth>0)));
-  for(let i=0;i<7;i++){
+  for(let i=0;i<movies.length;i++){
     await tiles.nth(i).click();
     await page.waitForFunction(()=>document.querySelector('video').currentTime>.05);
     const file=await page.locator('video').evaluate(v=>v.currentSrc.split('/').pop());
     assert.equal(file,movies[i].file+'.mp4');
   }
   assert.deepEqual(errors,[]);
-  console.log('Passed real quiz, one prefetch, mute, book, seven movies, restoration and gallery');
+  console.log('Passed real quiz, one prefetch, mute, book, ten movies, restoration and gallery');
  }finally{await browser?.close();host.kill()}
 })().catch(e=>{console.error(e);process.exitCode=1});
