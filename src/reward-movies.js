@@ -61,7 +61,9 @@ export function recordLegacy(train){
 let download;
 export function fetchMovie(plan){
   if(download?.id===plan.id)return download.promise;
-  const promise=fetch(new URL('../assets/movies/'+plan.file+'.mp4',import.meta.url)).then(async response=>{
+  // A new service-worker cache can still see an old 30 fps file in the HTTP
+  // cache. Revalidate on its first miss. Later plays use the stored Blob.
+  const promise=fetch(new URL('../assets/movies/'+plan.file+'.mp4',import.meta.url),{cache:'no-cache'}).then(async response=>{
     if(!response.ok)throw Error('Movie unavailable');
     const file=await response.blob();
     return file.type==='video/mp4'?file:file.slice(0,file.size,'video/mp4');

@@ -11,6 +11,7 @@ import { rewardScenario, isToyReward } from './reward3d-scenarios.js';
 import { createTrainModel } from './reward3d-trains.js';
 import { prepareTrainModels,createBlenderTrainModel,prepareEnvironment,rewardEnvironment } from './reward3d-assets.js';
 import { createRailwayWorld, createReflectionEnvironment } from './reward3d-world.js';
+import { prepareSky } from './reward3d-clouds.js';
 
 import {REWARD_DURATION,rewardMoment,ramp} from './reward-timeline.js';
 import {createFilmFinish} from './reward3d-film.js';
@@ -26,7 +27,10 @@ function oppositeTrain(config){
 export async function prepareReward3D(config){
   const ids=[config.id];
   if(config.sceneId==='night')ids.push(oppositeTrain(config).id);
-  try{await Promise.all([prepareTrainModels(ids),prepareEnvironment(config.sceneId)]);return true;}catch(error){console.warn('Blender asset unavailable; using local geometry.',error.message);return false;}
+  try{
+    await Promise.all([prepareTrainModels(ids),prepareEnvironment(config.sceneId),prepareSky(config.sceneId)]);
+    return true;
+  }catch(error){console.warn('Blender asset unavailable; using local geometry.',error.message);return false;}
 }
 
 // Real geometry moves through a fixed world; the camera glides between

@@ -121,7 +121,9 @@ function finishTrainMaterial(material, grain, {sceneId, id, family}, clock) {
   const mode=metal?1:paint?2:glass?3:4;
   const underwater=sceneId==='aquarium'&&(metal||paint);
   const balanceSilver=(stainless||silverPaint)&&!underwater&&sceneId!=='night';
-  material.customProgramCacheKey=()=>`rail-finish-${mode}-${underwater}-${stainless}-${balanceSilver}`;
+  const outdoor=sceneId!=='diorama'&&sceneId!=='aquarium';
+  const reflections=outdoor&&(metal||paint||glass);
+  material.customProgramCacheKey=()=>`rail-finish-${mode}-${underwater}-${stainless}-${balanceSilver}-${reflections}`;
   material.onBeforeCompile=shader=>{
     shader.uniforms.trainGrain={value:grain};
     shader.uniforms.wetFinish={value:sceneId==='night'?1:0};
@@ -198,6 +200,46 @@ function finishTrainMaterial(material, grain, {sceneId, id, family}, clock) {
       float silverLuminance = dot(silverReflection, vec3(.2126,.7152,.0722));
       reflectedLight.indirectSpecular = mix(vec3(silverLuminance),silverReflection,.40);
     `);
+    if(reflections){
+      // Long rolled sheets bend the reflection slightly between their ribs.
+      // The panels travel with the car, while passing scenery stays in world
+      // space. Use the existing grain map for both scales on phones.
+      shader.uniforms.railSky={value:new THREE.Color(
+        sceneId==='night'?0x6589cd:sceneId==='snow'?0xadbde5:sceneId==='sakura'?0xffceb5:0xa3d6fa)};
+      shader.fragmentShader='uniform vec3 railSky;\n'+shader.fragmentShader
+        .replace('#include <normal_fragment_maps>',`
+          #include <normal_fragment_maps>
+          float ripple=.0035*sin(panel.x*4.7)+.009*unevenness;
+          normal=normalize(normal+mat3(viewMatrix)*vec3(ripple,grain*.007,0.));
+        `).replace('#include <opaque_fragment>',`
+          vec3 toEye=vec3(vec4(vViewPosition,0.)*viewMatrix);
+          vec3 worldNormal=inverseTransformDirection(normal,viewMatrix);
+          vec3 ray=reflect(-normalize(toEye),worldNormal);
+          vec3 surface=cameraPosition-toEye;
+          // Parallax for the trackside layer in front of the distant HDR sky.
+          vec3 point=surface+ray*(7./max(.29,abs(ray.z)));
+          vec2 uv=vec2(point.x,point.y+point.z*.19);
+          vec2 passing=texture2D(trainGrain,uv*vec2(.025,.052)).rg;
+          float skyline=smoothstep(.23,.69,ray.y+.59+.36*(passing.x-.5));
+          float fresnel=pow(clamp(1.-abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);
+          float facing=smoothstep(.4,.92,1.-abs(worldNormal.y));
+          vec3 ambient=railSky*(.12+.64*skyline)*(.78+.38*passing.x);
+          float lamp=smoothstep(.55,.77,passing.y)*smoothstep(.86,1.,skyline);
+          ambient+=vec3(1.,.65,.28)*lamp*(.12+wetFinish*.79);
+          float baseShade=mix(.74,.95,smoothstep(.68,2.65,panelPosition.y));
+          #if TRAIN_FINISH == 3
+            // Polarised glass keeps its stronger reflection at a grazing angle.
+            outgoingLight=outgoingLight*.57+ambient*(.19+.71*fresnel);
+          #else
+            float satin=metalnessFactor*.11+.016;
+            float weight=facing*(satin+.14*fresnel);
+            vec3 tint=mix(diffuseColor.rgb,vec3(1.),.28);
+            outgoingLight*=baseShade*mix(1.,.68,wetFinish);
+            outgoingLight+=ambient*weight*tint;
+          #endif
+          #include <opaque_fragment>
+        `);
+    }
   };
 }
 

@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three/three.module.js';
+import { createSkyMaterial } from './reward3d-clouds.js';
 import { createTunnelMountain } from './reward3d-terrain.js';
 import { detailSurface, sceneryDetailTexture } from './reward3d-surface.js';
 import { createFerries } from './reward3d-vessels.js';
@@ -379,32 +380,7 @@ export function createSkybridgeWorld(scene, { config, reduced = false } = {}) {
     clouds.push({ object: cloud, x, y, z, phase: random() * Math.PI * 2 });
   }
 
-  const skyMaterial = keep(new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
-    uniforms: { time: { value: 0 } },
-    vertexShader: `varying vec3 vDirection;void main(){vDirection=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec3 vDirection; uniform float time;
-      float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-      float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-        return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
-      float fbm(vec2 p){float f=0.,a=.5;for(int i=0;i<4;i++){f+=a*noise(p);p=p*2.03+vec2(9.7,4.1);a*=.5;}return f;}
-      void main(){vec3 d=normalize(vDirection);float h=max(0.,d.y);
-        vec3 color=mix(vec3(.46,.66,.80),vec3(.012,.12,.42),pow(h,.55));
-        vec3 sunDirection=normalize(vec3(.48,.75,-.44));
-        float sun=max(0.,dot(d,sunDirection));
-        color=mix(color,vec3(.80,.72,.55),pow(sun,12.)*.20*(1.-h*.4));
-        vec2 p=d.xz/max(.18,d.y+.16)*2.3+vec2(time*.0015,0.);
-        float density=fbm(p+fbm(p*.7)*.75);
-        float cloud=smoothstep(.53,.71,density)*smoothstep(.035,.19,h)*(1.-smoothstep(.64,.88,h));
-        vec3 cloudColor=mix(vec3(.49,.64,.78),vec3(1.,.98,.90),smoothstep(.52,.70,density));
-        color=mix(color,cloudColor,cloud*.94);
-        float cirrus=smoothstep(.65,.78,fbm(p*vec2(.55,4.5)+7.))*smoothstep(.35,.7,h);
-        color=mix(color,vec3(.75,.84,.93),cirrus*.3);
-        color+=vec3(1.,.66,.28)*(pow(sun,40.)*.18+pow(sun,450.)*.30);
-        color+=vec3(2.8,2.2,1.4)*smoothstep(.99935,.9998,sun);
-        gl_FragColor=vec4(color,1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }` }));
+  const skyMaterial = createSkyMaterial('skybridge', keep);
   const sky = mesh(keep(new THREE.SphereGeometry(1100, 32, 20)), skyMaterial, 'open-blue-sky');
   sky.renderOrder = -10; sky.receiveShadow = false;
 

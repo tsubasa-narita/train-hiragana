@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { detailSurface, sceneryDetailTexture } from './reward3d-surface.js';
-import { CLOUD_RELIEF } from './reward3d-clouds.js';
+import { createSkyMaterial } from './reward3d-clouds.js';
 
 const TRACK_START = -365;
 const TRACK_END = 415;
@@ -232,45 +232,7 @@ export function createSnowWorld(scene, { config, reduced = false } = {}) {
     return object;
   }
 
-  const skyMaterial = keep(new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, toneMapped: false,
-    uniforms: {
-      horizon: { value: new THREE.Color(0x899abf) },
-      zenith: { value: new THREE.Color(0x111f49) },
-      twilight: { value: new THREE.Color(0xe4a7ac) },
-      moonDirection: { value: new THREE.Vector3(-.92, .275, .47).normalize() },
-    },
-    vertexShader: `
-      varying vec3 vDirection;
-      void main() {
-        vDirection = position;
-        vec4 projected = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
-        gl_Position = projected.xyww;
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 horizon, zenith, twilight, moonDirection;
-      varying vec3 vDirection;
-      ${CLOUD_RELIEF}
-      void main() {
-        vec3 ray = normalize(vDirection);
-        float elevation = max(0.0, ray.y);
-        vec3 evening = normalize(vec3(.55, .17, .82));
-        float west = pow(max(0.0, dot(ray, evening)), 4.0);
-        vec3 color = mix(horizon, zenith, smoothstep(-0.035, 0.54, ray.y));
-        color = mix(color, twilight, (.24 + west * .49) * exp(-6.3 * abs(ray.y - .065)));
-        color = seasonalClouds(color, ray, vec2(9.3, 3.07), evening,
-          vec3(.14, .17, .30), mix(vec3(.32, .40, .57), vec3(.81, .49, .50), west), .49);
-        float lunar = length(ray - moonDirection);
-        float disc = 1.0 - smoothstep(0.009, 0.0105, lunar);
-        float halo = exp(-lunar * 38.0);
-        color += vec3(0.22, 0.30, 0.53) * halo * smoothstep(0.0, 0.1, elevation);
-        color = mix(color, vec3(0.88, 0.93, 1.0), disc);
-        gl_FragColor = vec4(color, 1.0);
-        #include <colorspace_fragment>
-      }
-    `,
-  }));
+  const skyMaterial = createSkyMaterial('snow', keep);
   const sky = mesh('blue-hour-sky', keep(new THREE.SphereGeometry(1, 28, 16)), skyMaterial);
   sky.frustumCulled = false;
   sky.renderOrder = -100;

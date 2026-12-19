@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three/three.module.js';
+import { createSkyMaterial } from './reward3d-clouds.js';
 import { detailSurface, sceneryDetailTexture } from './reward3d-surface.js';
 import { branchletGeometry, branchletMaterial, grassTuftGeometry } from './reward3d-vegetation.js';
 
@@ -484,28 +485,7 @@ export function createDepotWorld(scene, { config, reduced = false } = {}) {
     });
     mesh(geometry,hillside,0,0,295+layer*96);
   }
-  const skyMaterial=keep(new THREE.ShaderMaterial({
-    side:THREE.BackSide,depthWrite:false,
-    uniforms:{time:{value:0}},
-    vertexShader:'varying vec3 vDirection;void main(){vDirection=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`varying vec3 vDirection;uniform float time;
-      float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-      float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-        return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
-      float fbm(vec2 p){float f=0.,a=.5;for(int i=0;i<4;i++){f+=a*noise(p);p=p*2.03+vec2(9.7,4.1);a*=.5;}return f;}
-      void main(){vec3 d=normalize(vDirection);float h=max(0.,d.y);
-        vec3 color=mix(vec3(.50,.67,.85),vec3(.015,.18,.54),pow(h,.45));
-        vec2 p=d.xz/max(.18,d.y+.18)*2.+time*.002;
-        float density=fbm(p+fbm(p*.7)*.75);float cloud=smoothstep(.49,.69,density);
-        cloud*=smoothstep(.04,.2,h)*(1.-smoothstep(.55,.85,h));
-        color=mix(color,mix(vec3(.56,.64,.75),vec3(1.,.91,.77),smoothstep(.49,.70,density)),cloud*.86);
-        float sun=pow(max(0.,dot(d,normalize(vec3(.65,.65,-.38)))),700.);
-        color+=vec3(1.,.76,.35)*sun;
-        gl_FragColor=vec4(color,1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  }));
+  const skyMaterial = createSkyMaterial('depot', keep);
   const sky=mesh(keep(new THREE.SphereGeometry(950,32,16)),skyMaterial,0,0,0);
   sky.name='depot-morning-sky';sky.renderOrder=-10;
 

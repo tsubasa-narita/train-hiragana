@@ -1,5 +1,5 @@
 const PREFIX = `train-hiragana:${new URL(self.registration.scope).pathname}:`;
-const CACHE = PREFIX + 'v57';
+const CACHE = PREFIX + 'v58';
 const base = self.registration.scope;
 const home = new URL('index.html', base).href;
 const CORE = ['index.html', 'manifest.webmanifest', 'src/app.js', 'src/train-facts.js', 'src/train-facts-a.js', 'src/train-facts-b.js', 'src/train-facts-c.js', 'src/train-facts-d.js', 'src/data.js', 'src/train-expansion.js', 'src/style.css',
@@ -29,6 +29,7 @@ const CORE = ['index.html', 'manifest.webmanifest', 'src/app.js', 'src/train-fac
   'assets/reward3d/doctor-yellow.glb', 'assets/reward3d/rapit.glb',
   'assets/reward3d/yokosuka.glb', 'assets/reward3d/shonan-shinjuku.glb', 'assets/reward3d/saikyo.glb', 'assets/reward3d/toyoko.glb',
   'assets/reward3d/environment/small_hangar_01.hdr', 'assets/reward3d/environment/shanghai_bund.hdr', 'assets/reward3d/environment/railway_bridge_02.hdr',
+  'assets/reward3d/environment/kloppenheim_06_sky.webp', 'assets/reward3d/environment/blouberg_sunrise_2_sky.webp',
   'vendor/three/addons/loaders/HDRLoader.js', 'vendor/three/addons/loaders/GLTFLoader.js', 'vendor/three/addons/utils/BufferGeometryUtils.js', 'vendor/three/addons/libs/meshopt_decoder.module.js',
   'vendor/three/three.module.js', 'vendor/three/three.core.js', 'vendor/three/LICENSE',
   'assets/icon.svg', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-maskable-512.png'];

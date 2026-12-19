@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three/three.module.js';
+import { createSkyMaterial } from './reward3d-clouds.js';
 import { createCityWater } from './reward3d-water.js';
 import { branchletGeometry, branchletMaterial } from './reward3d-vegetation.js';
 import { createFerries } from './reward3d-vessels.js';
@@ -268,24 +269,7 @@ export function createRailwayWorld(scene, { warm = false, blossom = false, night
     ridge.name='distant-ridge';
   }
   // The sky is a smooth atmospheric gradient with a warm horizon.
-  const skyMaterial=keep(new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{
-    top:{value:new THREE.Color(night?0x07152d:warm?0x508bb8:0x409fdc)},bottom:{value:new THREE.Color(night?0x344769:warm?0xffd3a2:0xe8f2f6)},time:{value:0},
-  },vertexShader:'varying vec3 vPosition; void main(){vPosition=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`varying vec3 vPosition; uniform vec3 top; uniform vec3 bottom; uniform float time;
-      float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-      float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
-      float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*noise(p);p=p*2.04+vec2(4.7,8.2);a*=.5;}return v;}
-      void main(){vec3 d=normalize(vPosition);float h=clamp(d.y,0.,1.);vec3 sky=mix(bottom,top,pow(h,.42));
-        vec2 p=d.xz/max(d.y+.2,.2)*2.+vec2(time*.003,0.);
-        float cloud=smoothstep(.52,.73,fbm(p))*smoothstep(.02,.15,h)*(1.-smoothstep(.65,.9,h));
-        sky=mix(sky,${night?'vec3(.012,.027,.055)':'vec3(.96,.97,.98)'},cloud*${night?'.62':'.8'});
-        ${night?`float dusk=pow(max(0.,dot(d,normalize(vec3(-.6,.025,.8)))),12.)*exp(-h*17.);
-        sky+=vec3(.046,.018,.027)*dusk;`:
-        'float sun=pow(max(dot(d,normalize(vec3(-.35,.3,.8))),0.),650.);sky+=vec3(1.,.85,.6)*sun*.6;'}
-        gl_FragColor=vec4(sky,1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }` }));
+  const skyMaterial = createSkyMaterial(night?'night':'skybridge', keep);
   const sky=mesh(keep(new THREE.SphereGeometry(950,32,16)),skyMaterial,0,0,0);sky.renderOrder=-10;
   // Wet maintenance lanes catch long coloured city-light reflections. Their
   // procedural ripples stay on the ground instead of obscuring the cab.
